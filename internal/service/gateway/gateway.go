@@ -345,6 +345,14 @@ func (r *gatewayResource) Create(ctx context.Context, req resource.CreateRequest
 
 	data.ID = types.StringValue(gw.UUID)
 
+	// Retain the created gateway if waiting fails.
+	createdData := data
+	resp.Diagnostics.Append(setGatewayValues(ctx, &createdData, gw)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	gw, err = r.client.WaitForGatewayOperationalState(ctx, &request.WaitForGatewayOperationalStateRequest{
 		UUID:         gw.UUID,
 		DesiredState: upcloud.GatewayOperationalStateRunning,

@@ -265,6 +265,15 @@ func (r *fileStorageResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
+	// Retain the created file storage if waiting fails.
+	createdData := data
+	createdData.Networks = types.SetNull(data.Networks.ElementType(ctx))
+	resp.Diagnostics.Append(setFileStorageModel(ctx, &createdData, fileStorage)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	waitReq := &request.WaitForFileStorageOperationalStateRequest{
 		DesiredState: upcloud.FileStorageOperationalStateRunning,
 		UUID:         fileStorage.UUID,
@@ -277,6 +286,7 @@ func (r *fileStorageResource) Create(ctx context.Context, req resource.CreateReq
 	fileStorage, err = r.client.WaitForFileStorageOperationalState(ctx, waitReq)
 	if err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error while waiting for File Storage to be in %s state", waitReq.DesiredState), err.Error())
+		return
 	}
 
 	resp.Diagnostics.Append(setFileStorageModel(ctx, &data, fileStorage)...)
@@ -402,6 +412,7 @@ func (r *fileStorageResource) Update(ctx context.Context, req resource.UpdateReq
 	fileStorage, err = r.client.WaitForFileStorageOperationalState(ctx, waitReq)
 	if err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error while waiting for File Storage to be in %s state", waitReq.DesiredState), err.Error())
+		return
 	}
 
 	resp.Diagnostics.Append(setFileStorageModel(ctx, &plan, fileStorage)...)

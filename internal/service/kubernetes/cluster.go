@@ -348,6 +348,15 @@ func (r *kubernetesClusterResource) Create(ctx context.Context, req resource.Cre
 
 	data.ID = types.StringValue(cluster.UUID)
 
+	// Retain the created cluster if waiting fails.
+	createdData := data
+	resp.Diagnostics.Append(setClusterValues(ctx, &createdData, cluster)...)
+	createdData.Kubeconfig = types.ObjectNull(kubeconfigAttrTypes)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	cluster, err = r.client.WaitForKubernetesClusterState(ctx, &request.WaitForKubernetesClusterStateRequest{
 		DesiredState: upcloud.KubernetesClusterStateRunning,
 		UUID:         cluster.UUID,
@@ -483,6 +492,7 @@ func (r *kubernetesClusterResource) Delete(ctx context.Context, req resource.Del
 			"Unable to delete Kubernetes cluster",
 			utils.ErrorDiagnosticDetail(err),
 		)
+		return
 	}
 
 	resp.Diagnostics.Append(waitForClusterToBeDeleted(ctx, r.client, data.ID.ValueString())...)

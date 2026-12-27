@@ -450,6 +450,14 @@ func (r *managedObjectStorageResource) Create(ctx context.Context, req resource.
 
 	data.ID = types.StringValue(*apiResp.JSON201.Uuid)
 
+	// Retain the created object storage if waiting fails.
+	createdData := data
+	resp.Diagnostics.Append(setManagedObjectStorageValues(ctx, &createdData, apiResp.JSON201)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	objsto, diags := r.waitForManagedObjectStorageState(ctx, data.ID.ValueString(), configuredStatus)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

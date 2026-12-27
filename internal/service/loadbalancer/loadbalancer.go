@@ -430,6 +430,14 @@ func (r *loadBalancerResource) Create(ctx context.Context, req resource.CreateRe
 
 	data.ID = types.StringValue(loadBalancer.UUID)
 
+	// Retain the created load balancer if waiting fails.
+	createdData := data
+	resp.Diagnostics.Append(setLoadBalancerValues(ctx, &createdData, loadBalancer)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	loadBalancer, diags := waitForRunningState(ctx, r.client, data, "creation")
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -793,6 +801,7 @@ func (r *loadBalancerResource) Delete(ctx context.Context, req resource.DeleteRe
 			"Unable to delete loadbalancer",
 			utils.ErrorDiagnosticDetail(err),
 		)
+		return
 	}
 
 	// wait before continuing so that all components destroyed

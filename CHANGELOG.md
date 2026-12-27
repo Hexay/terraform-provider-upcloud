@@ -5,6 +5,13 @@ See updating [Changelog example here](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Fixed
+
+- `upcloud_kubernetes_cluster`, `upcloud_kubernetes_node_group`, `upcloud_loadbalancer`, `upcloud_gateway`, `upcloud_managed_object_storage`, `upcloud_file_storage`, `upcloud_storage_backup`: keep the created resource in the state, marked as tainted, if waiting for it to become ready fails or is interrupted. Before, Terraform lost track of the resource, which kept running.
+- `upcloud_file_storage`: fix provider crash if waiting for the file storage fails during create or update.
+- `upcloud_kubernetes_cluster`, `upcloud_kubernetes_node_group`, `upcloud_loadbalancer`: return the error if the API refuses to delete the resource, instead of waiting for the deletion.
+- `upcloud_storage_backup`: keep the backup in the state if deleting it fails.
+
 ## [5.52.0] - 2026-12-29
 
 ### Added

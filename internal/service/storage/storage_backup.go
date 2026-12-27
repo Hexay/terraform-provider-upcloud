@@ -131,6 +131,15 @@ func (r *storageBackupResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
+	// Retain the created backup if waiting or setting labels fails.
+	createdData := data
+	createdData.CreatedAt = types.StringValue(backupDetails.Created.Format(time.RFC3339))
+	resp.Diagnostics.Append(setCommonValues(ctx, &createdData.storageCommonModel, &backupDetails.Storage)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Wait for backup to finish
 	_, err = r.client.WaitForStorageState(ctx, &request.WaitForStorageStateRequest{
 		UUID:         data.SourceStorage.ValueString(),
@@ -269,6 +278,7 @@ func (r *storageBackupResource) Delete(ctx context.Context, req resource.DeleteR
 			"Unable to delete backup",
 			utils.ErrorDiagnosticDetail(err),
 		)
+		return
 	}
 
 	resp.State.RemoveResource(ctx)

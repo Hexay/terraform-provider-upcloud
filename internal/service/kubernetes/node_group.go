@@ -610,6 +610,14 @@ func (r *kubernetesNodeGroupResource) Create(ctx context.Context, req resource.C
 
 	data.ID = types.StringValue(utils.MarshalID(data.Cluster.ValueString(), name))
 
+	// Retain the created node group if waiting fails. Only the inherited storage encryption is unknown here, the next refresh sets it.
+	createdData := data
+	createdData.StorageEncryption = types.StringValue(data.StorageEncryption.ValueString())
+	resp.Diagnostics.Append(resp.State.Set(ctx, &createdData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	ng, diags := waitForNodeGroupRunning(ctx, r.client, clusterUUID, name)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -738,12 +746,13 @@ func (r *kubernetesNodeGroupResource) Delete(ctx context.Context, req resource.D
 	apiResp, err := r.client.DeleteKubernetesClusterNodeGroup(ctx, clusterUUID, name)
 	if err != nil {
 		resp.Diagnostics.Append(kubernetesError("Unable to delete Kubernetes node group", err)...)
-	} else {
-		defer apiResp.Body.Close()
-		if apiResp.StatusCode >= http.StatusMultipleChoices {
-			body, _ := io.ReadAll(apiResp.Body)
-			resp.Diagnostics.Append(kubernetesStatusError("Unable to delete Kubernetes node group", apiResp.Status, body)...)
-		}
+		return
+	}
+	defer apiResp.Body.Close()
+	if apiResp.StatusCode >= http.StatusMultipleChoices {
+		body, _ := io.ReadAll(apiResp.Body)
+		resp.Diagnostics.Append(kubernetesStatusError("Unable to delete Kubernetes node group", apiResp.Status, body)...)
+		return
 	}
 
 	// wait before continuing so that all nodes are destroyed
